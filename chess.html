@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chess</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.5rem 1rem 2rem;
+      min-height: 100vh;
+    }
+
+    h1 { font-size: 2rem; margin-bottom: 1rem; letter-spacing: 2px; }
+
+    #mode-toggle {
+      display: flex;
+      margin-bottom: 0.8rem;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid #0f3460;
+    }
+
+    #mode-toggle button {
+      padding: 0.45rem 1.2rem;
+      font-size: 0.9rem;
+      border: none;
+      background: #16213e;
+      color: #aaa;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    #mode-toggle button.active { background: #0f3460; color: #fff; }
+
+    #difficulty-row {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 0.8rem;
+    }
+
+    #difficulty-row span { font-size: 0.85rem; color: #aaa; }
+
+    .diff-btn {
+      width: 32px; height: 32px;
+      border: 2px solid #0f3460;
+      border-radius: 6px;
+      background: #16213e;
+      color: #aaa;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .diff-btn.active { background: #0f3460; color: #fff; }
+
+    #score {
+      display: flex;
+      gap: 2rem;
+      margin-bottom: 0.8rem;
+      font-size: 1rem;
+    }
+
+    .score-item { text-align: center; }
+    .score-item span { display: block; font-size: 1.6rem; font-weight: bold; }
+    .score-white span { color: #f0d9b5; }
+    .score-black span { color: #b58863; }
+
+    #status { font-size: 1.1rem; margin-bottom: 0.8rem; min-height: 1.5rem; }
+
+    #board-wrapper { display: flex; align-items: flex-start; }
+
+    #rank-labels {
+      display: flex;
+      flex-direction: column;
+      height: 480px;
+      padding: 0 5px 0 0;
+      font-size: 0.75rem;
+      color: #888;
+      justify-content: space-around;
+      align-items: flex-end;
+    }
+
+    .board-col { display: flex; flex-direction: column; }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(8, 60px);
+      grid-template-rows: repeat(8, 60px);
+      border: 2px solid #333;
+      flex-shrink: 0;
+    }
+
+    #file-labels {
+      display: flex;
+      justify-content: space-around;
+      padding-top: 4px;
+      font-size: 0.75rem;
+      color: #888;
+    }
+
+    .square {
+      width: 60px; height: 60px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      position: relative;
+      user-select: none;
+    }
+
+    .square.light { background: #f0d9b5; }
+    .square.dark  { background: #b58863; }
+    .square.last-from { background: #cdd16a !important; }
+    .square.last-to   { background: #cdd16a !important; }
+    .square.selected  { background: #e9c46a !important; }
+    .square.in-check  { background: rgba(210, 40, 40, 0.75) !important; }
+
+    .piece {
+      font-size: 2.5rem;
+      line-height: 1;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .piece-w {
+      color: #fff;
+      text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 3px #000;
+    }
+
+    .piece-b {
+      color: #111;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    }
+
+    .move-dot {
+      position: absolute;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.22);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .move-dot.capture {
+      width: 100%; height: 100%;
+      border-radius: 0;
+      background: transparent;
+      border: 5px solid rgba(0,0,0,0.22);
+      border-radius: 0;
+    }
+
+    /* Promotion modal */
+    #promo-modal {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.72);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #promo-modal.show { display: flex; }
+
+    #promo-box {
+      background: #16213e;
+      border: 2px solid #0f3460;
+      border-radius: 10px;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    #promo-box p { margin-bottom: 1rem; font-size: 1rem; }
+
+    #promo-pieces { display: flex; gap: 8px; }
+
+    .promo-btn {
+      width: 64px; height: 64px;
+      font-size: 2.6rem;
+      background: #0f3460;
+      border: 2px solid #1a5276;
+      border-radius: 8px;
+      cursor: pointer;
+      color: inherit;
+      transition: background 0.15s;
+    }
+
+    .promo-btn:hover { background: #1a5276; }
+
+    #reset {
+      margin-top: 1rem;
+      padding: 0.6rem 2rem;
+      font-size: 1rem;
+      border: none;
+      border-radius: 6px;
+      background: #e94560;
+      color: white;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    #reset:hover { background: #c73652; }
+
+    @media (max-width: 560px) {
+      #board { grid-template-columns: repeat(8, 44px); grid-template-rows: repeat(8, 44px); }
+      .square { width: 44px; height: 44px; }
+      .piece { font-size: 1.85rem; }
+      #rank-labels { height: 352px; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Chess</h1>
+
+  <div id="mode-toggle">
+    <button id="btn-2p" class="active">2 Players</button>
+    <button id="btn-cpu">vs Computer</button>
+  </div>
+
+  <div id="difficulty-row">
+    <span>Level:</span>
+    <button class="diff-btn active" data-level="1">1</button>
+    <button class="diff-btn" data-level="2">2</button>
+    <button class="diff-btn" data-level="3">3</button>
+    <button class="diff-btn" data-level="4">4</button>
+    <button class="diff-btn" data-level="5">5</button>
+  </div>
+
+  <div id="score">
+    <div class="score-item score-white">White <span id="score-w">0</span></div>
+    <div class="score-item">Draws <span id="score-d">0</span></div>
+    <div class="score-item score-black">Black <span id="score-b">0</span></div>
+  </div>
+
+  <div id="status">White's turn</div>
+
+  <div id="board-wrapper">
+    <div id="rank-labels"></div>
+    <div class="board-col">
+      <div id="board"></div>
+      <div id="file-labels"></div>
+    </div>
+  </div>
+
+  <div id="promo-modal">
+    <div id="promo-box">
+      <p>Promote pawn to:</p>
+      <div id="promo-pieces"></div>
+    </div>
+  </div>
+
+  <button id="reset">New Game</button>
+
+  <script>
+    // ── Unicode pieces ──────────────────────────────────────────────────────────
+    const UNI = {
+      wk:'♔', wq:'♕', wr:'♖', wb:'♗', wn:'♘', wp:'♙',
+      bk:'♚', bq:'♛', br:'♜', bb:'♝', bn:'♞', bp:'♟'
+    };
+
+    // ── Material values ─────────────────────────────────────────────────────────
+    const VAL = { p:100, n:320, b:330, r:500, q:900, k:20000 };
+
+    // ── Piece-square tables (white POV: index 0 = rank 8, index 7 = rank 1) ────
+    const PST = {
+      p: [
+        [  0,  0,  0,  0,  0,  0,  0,  0],
+        [ 50, 50, 50, 50, 50, 50, 50, 50],
+        [ 10, 10, 20, 30, 30, 20, 10, 10],
+        [  5,  5, 10, 25, 25, 10,  5,  5],
+        [  0,  0,  0, 20, 20,  0,  0,  0],
+        [  5, -5,-10,  0,  0,-10, -5,  5],
+        [  5, 10, 10,-20,-20, 10, 10,  5],
+        [  0,  0,  0,  0,  0,  0,  0,  0]
+      ],
+      n: [
+        [-50,-40,-30,-30,-30,-30,-40,-50],
+        [-40,-20,  0,  0,  0,  0,-20,-40],
+        [-30,  0, 10, 15, 15, 10,  0,-30],
+        [-30,  5, 15, 20, 20, 15,  5,-30],
+        [-30,  0, 15, 20, 20, 15,  0,-30],
+        [-30,  5, 10, 15, 15, 10,  5,-30],
+        [-40,-20,  0,  5,  5,  0,-20,-40],
+        [-50,-40,-30,-30,-30,-30,-40,-50]
+      ],
+      b: [
+        [-20,-10,-10,-10,-10,-10,-10,-20],
+        [-10,  0,  0,  0,  0,  0,  0,-10],
+        [-10,  0,  5, 10, 10,  5,  0,-10],
+        [-10,  5,  5, 10, 10,  5,  5,-10],
+        [-10,  0, 10, 10, 10, 10,  0,-10],
+        [-10, 10, 10, 10, 10, 10, 10,-10],
+        [-10,  5,  0,  0,  0,  0,  5,-10],
+        [-20,-10,-10,-10,-10,-10,-10,-20]
+      ],
+      r: [
+        [  0,  0,  0,  0,  0,  0,  0,  0],
+        [  5, 10, 10, 10, 10, 10, 10,  5],
+        [ -5,  0,  0,  0,  0,  0,  0, -5],
+        [ -5,  0,  0,  0,  0,  0,  0, -5],
+        [ -5,  0,  0,  0,  0,  0,  0, -5],
+        [ -5,  0,  0,  0,  0,  0,  0, -5],
+        [ -5,  0,  0,  0,  0,  0,  0, -5],
+        [  0,  0,  0,  5,  5,  0,  0,  0]
+      ],
+      q: [
+        [-20,-10,-10, -5, -5,-10,-10,-20],
+        [-10,  0,  0,  0,  0,  0,  0,-10],
+        [-10,  0,  5,  5,  5,  5,  0,-10],
+        [ -5,  0,  5,  5,  5,  5,  0, -5],
+        [  0,  0,  5,  5,  5,  5,  0, -5],
+        [-10,  5,  5,  5,  5,  5,  0,-10],
+        [-10,  0,  5,  0,  0,  0,  0,-10],
+        [-20,-10,-10, -5, -5,-10,-10,-20]
+      ],
+      k: [
+        [-30,-40,-40,-50,-50,-40,-40,-30],
+        [-30,-40,-40,-50,-50,-40,-40,-30],
+        [-30,-40,-40,-50,-50,-40,-40,-30],
+        [-30,-40,-40,-50,-50,-40,-40,-30],
+        [-20,-30,-30,-40,-40,-30,-30,-20],
+        [-10,-20,-20,-20,-20,-20,-20,-10],
+        [ 20, 20,  0,  0,  0,  0, 20, 20],
+        [ 20, 30, 10,  0,  0, 10, 30, 20]
+      ]
+    };
+
+    // PST lookup: board row 0 = rank 8. White uses row directly; black mirrors.
+    function pstBonus(type, color, row, col) {
+      const t = PST[type];
+      if (!t) return 0;
+      return t[color === 'w' ? row : 7 - row][col];
+    }
+
+    // ── Game state ──────────────────────────────────────────────────────────────
+    let game = new Chess();
+    let vsComp = false;
+    let aiLevel = 1;
+    let selected = null;   // currently selected square ('e2')
+    let legal = [];        // verbose moves from selected square
+    let lastMove = null;   // {from, to}
+    let cpuBusy = false;
+    let over = false;
+    let pendingPromo = null;
+    const score = { w:0, b:0, d:0 };
+
+    // ── DOM refs ────────────────────────────────────────────────────────────────
+    const boardEl    = document.getElementById('board');
+    const rankEl     = document.getElementById('rank-labels');
+    const fileEl     = document.getElementById('file-labels');
+    const statusEl   = document.getElementById('status');
+    const promoModal = document.getElementById('promo-modal');
+    const squares    = {};   // sq → div
+
+    // ── Build board DOM (once) ──────────────────────────────────────────────────
+    function buildBoard() {
+      boardEl.innerHTML = '';
+      rankEl.innerHTML  = '';
+      fileEl.innerHTML  = '';
+
+      for (let row = 0; row < 8; row++) {
+        const rank = 8 - row;
+        const lbl = document.createElement('div');
+        lbl.textContent = rank;
+        rankEl.appendChild(lbl);
+
+        for (let col = 0; col < 8; col++) {
+          const file = String.fromCharCode(97 + col);
+          const sq   = file + rank;
+          const div  = document.createElement('div');
+          div.className = 'square ' + ((row + col) % 2 === 0 ? 'light' : 'dark');
+          div.dataset.sq = sq;
+          div.addEventListener('click', () => onSquareClick(sq));
+          squares[sq] = div;
+          boardEl.appendChild(div);
+        }
+      }
+
+      for (let col = 0; col < 8; col++) {
+        const lbl = document.createElement('div');
+        lbl.textContent = String.fromCharCode(97 + col);
+        fileEl.appendChild(lbl);
+      }
+    }
+
+    // ── Render board state ──────────────────────────────────────────────────────
+    function renderBoard() {
+      const bd = game.board();
+
+      // Reset all squares
+      for (const sq in squares) {
+        const div = squares[sq];
+        const col = sq.charCodeAt(0) - 97;
+        const row = 8 - parseInt(sq[1]);
+        div.className = 'square ' + ((row + col) % 2 === 0 ? 'light' : 'dark');
+        div.innerHTML = '';
+      }
+
+      // Last-move highlight
+      if (lastMove) {
+        squares[lastMove.from].classList.add('last-from');
+        squares[lastMove.to].classList.add('last-to');
+      }
+
+      // Place pieces
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+          const p = bd[row][col];
+          if (!p) continue;
+          const sq   = String.fromCharCode(97 + col) + (8 - row);
+          const span = document.createElement('span');
+          span.className   = 'piece piece-' + p.color;
+          span.textContent = UNI[p.color + p.type];
+          squares[sq].appendChild(span);
+        }
+      }
+
+      // Check highlight — king of the side to move
+      if (game.in_check()) {
+        const turn = game.turn();
+        outer: for (let row = 0; row < 8; row++) {
+          for (let col = 0; col < 8; col++) {
+            const p = bd[row][col];
+            if (p && p.type === 'k' && p.color === turn) {
+              squares[String.fromCharCode(97 + col) + (8 - row)].classList.add('in-check');
+              break outer;
+            }
+          }
+        }
+      }
+
+      // Selection + legal-move dots
+      if (selected) {
+        squares[selected].classList.add('selected');
+        const shown = new Set();
+        legal.forEach(mv => {
+          if (shown.has(mv.to)) return;
+          shown.add(mv.to);
+          const dot = document.createElement('div');
+          const isCapture = mv.flags.includes('c') || mv.flags.includes('e');
+          dot.className = 'move-dot' + (isCapture ? ' capture' : '');
+          squares[mv.to].appendChild(dot);
+        });
+      }
+    }
+
+    // ── Click handler ───────────────────────────────────────────────────────────
+    function onSquareClick(sq) {
+      if (over || cpuBusy) return;
+      if (vsComp && game.turn() === 'b') return;
+
+      // Move if valid target
+      if (selected) {
+        const mv = legal.find(m => m.to === sq);
+        if (mv) {
+          if (mv.flags.includes('p')) {           // pawn promotion
+            pendingPromo = { from: selected, to: sq };
+            showPromoModal(game.turn());
+            return;
+          }
+          doMove({ from: selected, to: sq });
+          return;
+        }
+      }
+
+      // Select own piece (or switch selection)
+      const bd  = game.board();
+      const col = sq.charCodeAt(0) - 97;
+      const row = 8 - parseInt(sq[1]);
+      const p   = bd[row][col];
+
+      if (p && p.color === game.turn()) {
+        if (selected === sq) {
+          selected = null; legal = [];
+        } else {
+          selected = sq;
+          legal = game.moves({ square: sq, verbose: true });
+        }
+      } else {
+        selected = null; legal = [];
+      }
+
+      renderBoard();
+    }
+
+    // ── Execute a move ──────────────────────────────────────────────────────────
+    function doMove(moveObj) {
+      const result = game.move(moveObj);
+      if (!result) return;
+      lastMove = { from: moveObj.from, to: moveObj.to };
+      selected = null; legal = [];
+      renderBoard();
+      updateStatus();
+      if (!over && vsComp && game.turn() === 'b') triggerAI();
+    }
+
+    // ── Status / end-of-game ────────────────────────────────────────────────────
+    function updateStatus() {
+      if (game.in_checkmate()) {
+        const winner = game.turn() === 'w' ? 'Black' : 'White';
+        statusEl.textContent = `Checkmate — ${winner} wins!`;
+        score[winner === 'White' ? 'w' : 'b']++;
+        updateScoreDisplay();
+        over = true;
+      } else if (game.in_draw()) {
+        let reason = 'Draw';
+        if (game.in_stalemate())             reason = 'Stalemate';
+        else if (game.in_threefold_repetition()) reason = 'Threefold repetition';
+        else if (game.insufficient_material())   reason = 'Insufficient material';
+        statusEl.textContent = `${reason} — it's a draw!`;
+        score.d++;
+        updateScoreDisplay();
+        over = true;
+      } else if (game.in_check()) {
+        const who = game.turn() === 'w' ? 'White' : 'Black';
+        statusEl.textContent = `${who} is in check!`;
+      } else {
+        const who = game.turn() === 'w' ? 'White' : 'Black';
+        statusEl.textContent = `${who}'s turn`;
+      }
+    }
+
+    // ── Promotion modal ─────────────────────────────────────────────────────────
+    function showPromoModal(color) {
+      const piecesDiv = document.getElementById('promo-pieces');
+      piecesDiv.innerHTML = '';
+      ['q','r','b','n'].forEach(pt => {
+        const btn = document.createElement('button');
+        btn.className   = 'promo-btn';
+        btn.textContent = UNI[color + pt];
+        btn.addEventListener('click', () => {
+          promoModal.classList.remove('show');
+          doMove({ from: pendingPromo.from, to: pendingPromo.to, promotion: pt });
+          pendingPromo = null;
+        });
+        piecesDiv.appendChild(btn);
+      });
+      promoModal.classList.add('show');
+    }
+
+    // ── Score display ───────────────────────────────────────────────────────────
+    function updateScoreDisplay() {
+      document.getElementById('score-w').textContent = score.w;
+      document.getElementById('score-d').textContent = score.d;
+      document.getElementById('score-b').textContent = score.b;
+    }
+
+    // ── New game ────────────────────────────────────────────────────────────────
+    function newGame() {
+      game = new Chess();
+      selected = null; legal = []; lastMove = null;
+      cpuBusy = false; over = false; pendingPromo = null;
+      renderBoard();
+      updateStatus();
+    }
+
+    document.getElementById('reset').addEventListener('click', newGame);
+
+    // ── Mode toggle ─────────────────────────────────────────────────────────────
+    document.getElementById('btn-2p').addEventListener('click', () => {
+      if (vsComp === false) return;
+      vsComp = false;
+      document.getElementById('btn-2p').classList.add('active');
+      document.getElementById('btn-cpu').classList.remove('active');
+      document.getElementById('difficulty-row').style.display = 'none';
+      resetScore();
+    });
+
+    document.getElementById('btn-cpu').addEventListener('click', () => {
+      if (vsComp === true) return;
+      vsComp = true;
+      document.getElementById('btn-cpu').classList.add('active');
+      document.getElementById('btn-2p').classList.remove('active');
+      document.getElementById('difficulty-row').style.display = 'flex';
+      resetScore();
+    });
+
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (parseInt(btn.dataset.level) === aiLevel) return;
+        document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        aiLevel = parseInt(btn.dataset.level);
+        resetScore();
+      });
+    });
+
+    function resetScore() {
+      score.w = 0; score.b = 0; score.d = 0;
+      updateScoreDisplay();
+      newGame();
+    }
+
+    // ── AI ──────────────────────────────────────────────────────────────────────
+    function triggerAI() {
+      cpuBusy = true;
+      statusEl.textContent = 'Computer is thinking…';
+      setTimeout(() => {
+        const mv = getAIMove();
+        cpuBusy = false;
+        if (mv) {
+          lastMove = { from: mv.from, to: mv.to };
+          game.move(mv);
+          selected = null; legal = [];
+          renderBoard();
+          updateStatus();
+        }
+      }, 200);
+    }
+
+    function getAIMove() {
+      const moves = game.moves({ verbose: true });
+      if (!moves.length) return null;
+
+      // Level 1: random
+      if (aiLevel === 1) return moves[Math.floor(Math.random() * moves.length)];
+
+      // Level 2: greedy capture, else random
+      if (aiLevel === 2) {
+        let best = null, bestVal = -1;
+        for (const mv of moves) {
+          const v = mv.captured ? VAL[mv.captured] : 0;
+          if (v > bestVal || (v === bestVal && Math.random() < 0.3)) {
+            bestVal = v; best = mv;
+          }
+        }
+        return best;
+      }
+
+      // Levels 3-5: minimax
+      const depth   = aiLevel === 3 ? 2 : aiLevel === 4 ? 3 : 4;
+      const usePST  = aiLevel >= 4;
+      const ordered = aiLevel >= 5 ? orderMoves(moves) : moves;
+
+      let bestMv = null, bestVal = Infinity;
+      for (const mv of ordered) {
+        game.move(mv);
+        const v = minimax(depth - 1, true, -Infinity, Infinity, usePST);
+        game.undo();
+        if (v < bestVal) { bestVal = v; bestMv = mv; }
+      }
+      return bestMv;
+    }
+
+    // MVV-LVA move ordering for level 5
+    function orderMoves(moves) {
+      return [...moves].sort((a, b) => {
+        const va = a.captured ? VAL[a.captured] - VAL[a.piece] * 0.1 : -9999;
+        const vb = b.captured ? VAL[b.captured] - VAL[b.piece] * 0.1 : -9999;
+        return vb - va;
+      });
+    }
+
+    function minimax(depth, isMax, alpha, beta, usePST) {
+      if (game.in_checkmate()) return isMax ? -40000 : 40000;
+      if (game.in_draw())      return 0;
+      if (depth === 0)         return usePST ? evalFull() : evalMaterial();
+
+      const moves = game.moves({ verbose: true });
+      if (isMax) {
+        let best = -Infinity;
+        for (const mv of moves) {
+          game.move(mv);
+          best = Math.max(best, minimax(depth - 1, false, alpha, beta, usePST));
+          game.undo();
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (const mv of moves) {
+          game.move(mv);
+          best = Math.min(best, minimax(depth - 1, true, alpha, beta, usePST));
+          game.undo();
+          beta = Math.min(beta, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    // Evaluation: material only (level 3)
+    function evalMaterial() {
+      let s = 0;
+      const bd = game.board();
+      for (let r = 0; r < 8; r++)
+        for (let c = 0; c < 8; c++) {
+          const p = bd[r][c];
+          if (p) s += p.color === 'w' ? VAL[p.type] : -VAL[p.type];
+        }
+      return s;
+    }
+
+    // Evaluation: material + PST (levels 4-5)
+    function evalFull() {
+      let s = 0;
+      const bd = game.board();
+      for (let r = 0; r < 8; r++)
+        for (let c = 0; c < 8; c++) {
+          const p = bd[r][c];
+          if (!p) continue;
+          const v = VAL[p.type] + pstBonus(p.type, p.color, r, c);
+          s += p.color === 'w' ? v : -v;
+        }
+      return s;
+    }
+
+    // ── Init ────────────────────────────────────────────────────────────────────
+    buildBoard();
+    newGame();
+  </script>
+</body>
+</html>
